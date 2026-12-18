@@ -1,0 +1,11 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import ExperiencePage from '@/components/vue/ExperiencePage.vue';
+---
+
+<BaseLayout
+  title="Experience — Tobi Adesokan"
+  description="Six years of frontend and full-stack engineering across fintech, payments, banking, and AI."
+>
+  <ExperiencePage client:only="vue" />
+</BaseLayout>

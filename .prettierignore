@@ -1,0 +1,4 @@
+# pnpm regenerates this with its own formatting; letting Prettier reformat
+# it produces a multi-thousand-line diff on every partial reinstall for zero
+# functional benefit, and the file is never hand-edited.
+pnpm-lock.yaml

@@ -1,0 +1,6 @@
+{
+  "//": "Scopes vue-tsc to Vue SFCs + plain TS. Excludes .astro (vue-tsc can't resolve it — astro check handles those).",
+  "extends": "./tsconfig.json",
+  "include": ["src/**/*.vue", "src/**/*.ts"],
+  "exclude": ["node_modules", "dist", ".astro", "**/*.astro"]
+}

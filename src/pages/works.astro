@@ -1,0 +1,11 @@
+---
+import BaseLayout from '@layouts/BaseLayout.astro';
+import WorksPage from '@/components/vue/WorksPage.vue';
+---
+
+<BaseLayout
+  title="Works — Tobi Adesokan"
+  description="Selected products — fintech, banking, AI, and marketplaces — designed and engineered end to end."
+>
+  <WorksPage client:only="vue" />
+</BaseLayout>

@@ -1,0 +1,136 @@
+@import 'tailwindcss';
+
+/* Self-hosted, copied verbatim from the korty-eo sibling project — same
+   families, weights, and files, so both sites render identically. */
+@font-face {
+  font-family: 'Grotesk';
+  src: url('/fonts/Grotesk/HKGrotesk-Light.woff2') format('woff2');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Grotesk';
+  src: url('/fonts/Grotesk/HKGrotesk-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Grotesk';
+  src: url('/fonts/Grotesk/HKGrotesk-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/Fraunces/Fraunces72pt-Light.woff2') format('woff2');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/Fraunces/Fraunces72pt-LightItalic.woff2') format('woff2');
+  font-weight: 300;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* Switzer (Indian Type Foundry, ITF Free Font License — see
+   public/fonts/Switzer/FFL.txt), downloaded from fontshare.com. Display face
+   for the profile name ticker, after joshwhite.design. */
+@font-face {
+  font-family: 'Switzer';
+  src: url('/fonts/Switzer/Switzer-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Light tokens are the default (matches the korty-eo landing surface).
+   Dark overrides live on html[data-theme='dark'] — set before paint by the
+   BaseLayout head script and ThemeToggle. */
+@theme {
+  --font-sans:
+    'Grotesk', 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-serif: 'Fraunces', serif;
+  --font-switzer: 'Switzer', system-ui, sans-serif;
+
+  --color-background: #f7f5f5;
+  --color-foreground: #121821;
+  --color-muted: #6b7280;
+  --color-primary: #d6fa28;
+  /* Lighter tint of --color-primary, used for the custom cursor only
+     (CustomCursor.vue) — everything else keeps the full-strength primary. */
+  --color-primary-light: #e6fc7e;
+  /* Deeper primary for marks on light surfaces (hand underlines, etc.). */
+  --color-primary-deep: #6a8f00;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  /* Soft near-black/off-white pair, after joshwhite.design. */
+  --color-background: #161617;
+  --color-foreground: #f6f6f6;
+  --color-muted: #a1a1a1;
+  --color-primary: #d6fa28;
+  --color-primary-light: #e6fc7e;
+  --color-primary-deep: #d6fa28;
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+}
+
+/* Lenis smooth scroll (LenisScroll.vue) — recommended base styles. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+  overflow: clip;
+}
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@layer base {
+  html {
+    color-scheme: light dark;
+  }
+
+  /* Same fluid type formula korty-eo uses for --responsive / variableFonts */
+  * {
+    --responsive: calc(
+      (var(--min-size) * 0.06em) + (var(--max-size) - var(--min-size)) *
+        ((100vw - 420px) / (1200 - 420))
+    );
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Keep interactive text above the custom cursor so the scaled circle
+     reads behind links the way it does on korty-eo (ARCHIVE hover). */
+  a,
+  button {
+    position: relative;
+    z-index: 11;
+  }
+}

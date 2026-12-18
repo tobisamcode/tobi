@@ -1,0 +1,89 @@
+---
+import '@/styles/global.css';
+import { ClientRouter } from 'astro:transitions';
+import CustomCursor from '@/components/vue/CustomCursor.vue';
+import LandingPageReveal from '@/components/vue/LandingPageReveal.vue';
+import LenisScroll from '@/components/vue/LenisScroll.vue';
+import MobileMenu from '@/components/vue/MobileMenu.vue';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = 'Personal site of Tobi Adesokan.' } = Astro.props;
+---
+
+<html lang="en" transition:animate="none">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {/* Resolve theme before first paint to avoid a light/dark flash. */}
+    <script is:inline>
+      (function () {
+        var key = 'theme';
+        var preference = 'system';
+        try {
+          var stored = localStorage.getItem(key);
+          if (stored === 'light' || stored === 'dark' || stored === 'system') {
+            preference = stored;
+          }
+        } catch (e) {}
+        var dark =
+          preference === 'dark' ||
+          (preference === 'system' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var resolved = dark ? 'dark' : 'light';
+        document.documentElement.dataset.theme = resolved;
+        document.documentElement.dataset.themePref = preference;
+        document.documentElement.style.colorScheme = resolved;
+      })();
+    </script>
+    {/* Intro preloader plays only on the first homepage visit of a browser
+        session; every other load skips it (LandingPageReveal reads this). */}
+    <script is:inline>
+      (function () {
+        var key = 'tobi:intro-seen';
+        var play = location.pathname === '/';
+        try {
+          if (sessionStorage.getItem(key)) play = false;
+          if (play) sessionStorage.setItem(key, '1');
+        } catch (e) {}
+        document.documentElement.dataset.intro = play ? 'play' : 'skip';
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Agdasima:wght@400;700&family=Manrope:wght@200..800&display=swap"
+      rel="stylesheet"
+    />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {/* No route animation — pages swap instantly. */}
+    <ClientRouter fallback="none" />
+    <style is:global>
+      ::view-transition-old(root),
+      ::view-transition-new(root) {
+        animation: none !important;
+        mix-blend-mode: normal !important;
+      }
+    </style>
+  </head>
+  <body>
+    <CustomCursor client:load transition:persist />
+    {/* Site-wide smooth scroll (Lenis); persisted so it survives navigations. */}
+    <LenisScroll client:load transition:persist="lenis" />
+    {/* Intro on the first homepage visit only (see the head script); otherwise
+        it just renders the static TN logo. Persisted across navigations. */}
+    <LandingPageReveal client:load transition:persist="landing-reveal" />
+    <main id="page-root">
+      <slot />
+    </main>
+    {/* Bottom-sheet nav on every page (mobile/tablet). Outside <main> so page
+        transforms never break position: fixed; persisted across navigations. */}
+    <MobileMenu client:idle transition:persist="mobile-menu" />
+  </body>
+</html>
