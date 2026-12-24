@@ -11,7 +11,33 @@ interface Props {
   description?: string;
 }
 
-const { title, description = 'Personal site of Tobi Adesokan.' } = Astro.props;
+const {
+  title,
+  description = 'Tobi Adesokan is a senior full stack engineer in Lagos building end-to-end web products for fintech, payments, AI and SaaS.',
+} = Astro.props;
+
+/* Absolute URLs (canonical, Open Graph) need `site` in astro.config.mjs. */
+const site = Astro.site;
+const canonical = site ? new URL(Astro.url.pathname, site).href : undefined;
+const ogImage = site ? new URL('/images/og.jpg', site).href : undefined;
+
+/* Structured data so search engines know who the site is about. */
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: 'Tobi Adesokan',
+  alternateName: 'Oluwatobiloba Samuel Adesokan',
+  jobTitle: 'Senior Full Stack Software Engineer',
+  address: { '@type': 'PostalAddress', addressLocality: 'Lagos', addressCountry: 'NG' },
+  email: 'mailto:oadesokan.tobi@gmail.com',
+  ...(site ? { url: site.href, image: ogImage } : {}),
+  sameAs: [
+    'https://github.com/tobisamcode',
+    'https://www.linkedin.com/in/tobiadesokan/',
+    'https://x.com/tobisam100',
+  ],
+  knowsAbout: ['Frontend engineering', 'Full stack development', 'Fintech', 'Payments', 'AI products', 'Vue', 'Next.js', 'TypeScript'],
+};
 ---
 
 <html lang="en" transition:animate="none">
@@ -22,7 +48,8 @@ const { title, description = 'Personal site of Tobi Adesokan.' } = Astro.props;
     <script is:inline>
       (function () {
         var key = 'theme';
-        var preference = 'system';
+        // Dark by default; a choice made with the toggle is remembered.
+        var preference = 'dark';
         try {
           var stored = localStorage.getItem(key);
           if (stored === 'light' || stored === 'dark' || stored === 'system') {
@@ -52,7 +79,13 @@ const { title, description = 'Personal site of Tobi Adesokan.' } = Astro.props;
         document.documentElement.dataset.intro = play ? 'play' : 'skip';
       })();
     </script>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {/* Favicons: Tobi's portrait (from images/small-profile.png). */}
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#161617" />
     <meta name="generator" content={Astro.generator} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -62,6 +95,27 @@ const { title, description = 'Personal site of Tobi Adesokan.' } = Astro.props;
     />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <meta name="author" content="Tobi Adesokan" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    {canonical && <link rel="canonical" href={canonical} />}
+
+    {/* Social previews (LinkedIn, X, WhatsApp, Slack…) */}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Tobi Adesokan" />
+    <meta property="og:locale" content="en_GB" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    {ogImage && <meta property="og:image:width" content="1200" />}
+    {ogImage && <meta property="og:image:height" content="630" />}
+    {ogImage && <meta property="og:image:alt" content="Tobi Adesokan — Senior Full Stack Engineer" />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:creator" content="@tobisam100" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {ogImage && <meta name="twitter:image" content={ogImage} />}
+    <script type="application/ld+json" set:html={JSON.stringify(person)} />
     {/* No route animation — pages swap instantly. */}
     <ClientRouter fallback="none" />
     <style is:global>
