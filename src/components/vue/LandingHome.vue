@@ -3,6 +3,7 @@ import { nextTick, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import RollText from '@/components/vue/RollText.vue';
+import { HIDDEN, revealText } from '@/lib/textReveal';
 import CircularLink from '@/components/vue/CircularLink.vue';
 import HandUnderline from '@/components/vue/HandUnderline.vue';
 import LocalClock from '@/components/vue/LocalClock.vue';
@@ -33,17 +34,7 @@ function enter() {
     )
       .from('.desktop-landing .hero-image .c-image', { scale: 1.25, duration: 2.2 }, 0.2)
       .from('.desktop-landing .c-name__image .inner', { scale: 0.6, autoAlpha: 0 }, 0.3)
-      .from(
-        '.desktop-landing .details-title, .desktop-landing .details-jd',
-        { y: 30, autoAlpha: 0, stagger: 0.08 },
-        0.4,
-      )
       .from('.desktop-landing .ov-inner', { yPercent: 110, stagger: 0.12, duration: 1.4 }, 0.5)
-      .from(
-        '.desktop-landing .span-overflow > p',
-        { yPercent: 105, stagger: 0.1, duration: 1.3 },
-        0.7,
-      )
       .from('.desktop-landing .c-hoverlink__super', { y: 10, autoAlpha: 0, stagger: 0.12 }, 0.8)
       .from(
         '.desktop-landing .c-model__image',
@@ -59,29 +50,34 @@ function enter() {
       // Mobile / tablet (above the fold)
       .from(
         '.mobile-landing .m-name__line > span',
-        { yPercent: 105, stagger: 0.1, duration: 1.4 },
+        { yPercent: HIDDEN, stagger: 0.1, duration: 1, ease: 'power4.out' },
         0.1,
       )
-      .from('.mobile-landing .m-meta', { y: 20, autoAlpha: 0 }, 0.5)
       .from(
         '.mobile-landing .m-intro__image',
         { clipPath: 'inset(100% 0 0 0)', duration: 1.4, ease: 'expo.inOut' },
         0.5,
-      )
-      .from('.mobile-landing .m-intro__bio', { y: 20, autoAlpha: 0 }, 0.7);
+      );
 
-    // Mobile / tablet: the rest rises in as it scrolls into view.
-    gsap.utils
-      .toArray<HTMLElement>('.mobile-landing :is(.m-statement, .m-facts, .m-more, .m-footer)')
-      .forEach((el) => {
-        gsap.from(el, {
-          y: 40,
-          autoAlpha: 0,
-          duration: 1.1,
-          ease: 'expo.out',
-          scrollTrigger: { trigger: el, start: 'top 88%', once: true },
-        });
-      });
+    // Text reveals line by line (textReveal.ts) — the hero copy on the
+    // entrance's clock, everything below the fold as it scrolls in.
+    revealText('.desktop-landing .details-title, .desktop-landing .details-jd', {
+      scroll: false,
+      delay: 0.4,
+    });
+    revealText('.desktop-landing .span-overflow > p', { scroll: false, delay: 0.7 });
+    revealText('.mobile-landing .m-meta p', { scroll: false, delay: 0.5 });
+    revealText('.mobile-landing .m-intro__bio', { scroll: false, delay: 0.7 });
+    revealText(
+      '.mobile-landing :is(.m-statement, .m-facts dt, .m-facts dd, .m-more p, .m-footer span)',
+    );
+    gsap.from('.mobile-landing .m-more .c-circular-link', {
+      y: 30,
+      autoAlpha: 0,
+      duration: 1.1,
+      ease: 'expo.out',
+      scrollTrigger: { trigger: '.mobile-landing .m-more', start: 'clamp(top 88%)', once: true },
+    });
   }, root);
 }
 
@@ -365,13 +361,14 @@ onUnmounted(() => {
   align-items: center;
   gap: 16px;
   /* @include paragraph + font-weight 500 */
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: normal;
   line-height: 1.3;
   text-transform: uppercase;
   margin-bottom: 70px;
   min-height: 2rem;
+  font-family: var(--font-mono);
 }
 
 /* Layout-only stand-in for the loader logo — no visible mark of its own. */
@@ -471,8 +468,8 @@ onUnmounted(() => {
 
 .details-jd {
   /* @include paragraph with line-height: 1 override */
-  font-family: var(--font-sans);
-  font-size: 15px;
+  font-family: var(--font-mono);
+  font-size: 13px;
   font-weight: 400;
   letter-spacing: normal;
   line-height: 1;
@@ -723,10 +720,12 @@ onUnmounted(() => {
   margin-top: 1.75rem;
   padding: 1rem 0;
   border-block: 1px solid color-mix(in srgb, var(--color-foreground) 18%, transparent);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.25;
   text-transform: uppercase;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .m-meta p {
@@ -792,10 +791,12 @@ onUnmounted(() => {
 
 .m-facts dt {
   margin-bottom: 0.375rem;
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--color-muted);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .m-facts dd {
@@ -840,9 +841,11 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   margin-top: 3rem;
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--color-muted);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 </style>
