@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import gsap from 'gsap';
+import GithubActivity from '@/components/vue/GithubActivity.vue';
 import NameTicker from '@/components/vue/NameTicker.vue';
+import RecommendationReel from '@/components/vue/RecommendationReel.vue';
 import RollText from '@/components/vue/RollText.vue';
 import SiteFooter from '@/components/vue/SiteFooter.vue';
 import ThemeToggle from '@/components/vue/ThemeToggle.vue';
@@ -193,6 +195,12 @@ onUnmounted(() => {
       </div>
     </section>
 
+    <!-- GitHub activity -->
+    <GithubActivity />
+
+    <!-- LinkedIn recommendations -->
+    <RecommendationReel index="05" />
+
     <!-- Closing -->
     <section class="p-closing p-container">
       <p class="p-closing__statement">
@@ -223,7 +231,6 @@ onUnmounted(() => {
     --gutter: 48px;
   }
 }
-
 
 .p a {
   color: inherit;
@@ -556,5 +563,4 @@ onUnmounted(() => {
   padding-bottom: 0.25rem;
   border-bottom: 1px solid var(--rule);
 }
-
 </style>
