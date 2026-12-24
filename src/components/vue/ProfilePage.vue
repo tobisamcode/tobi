@@ -3,8 +3,10 @@ import { nextTick, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import gsap from 'gsap';
 import NameTicker from '@/components/vue/NameTicker.vue';
 import RollText from '@/components/vue/RollText.vue';
+import SiteFooter from '@/components/vue/SiteFooter.vue';
 import ThemeToggle from '@/components/vue/ThemeToggle.vue';
 import { onLenis } from '@/lib/lenis';
+import { revealBlock, revealText } from '@/lib/textReveal';
 
 type TickerExpose = { setVelocity: (speed: number) => void };
 
@@ -12,13 +14,6 @@ const rootRef = useTemplateRef<HTMLElement>('root');
 const tickerRef = useTemplateRef<TickerExpose>('ticker');
 
 const year = new Date().getFullYear();
-
-const facts = [
-  { label: 'Role', value: 'Snr Full Stack Software Engineer' },
-  { label: 'Based', value: 'Lagos, Nigeria' },
-  { label: 'Focus', value: 'Fintech, Payments, AI & SaaS' },
-  { label: 'Background', value: 'Mathematics, UNILAG' },
-];
 
 const expertise = [
   {
@@ -45,13 +40,12 @@ const expertise = [
 
 const interests = ['Paintball', 'Beach days', 'Hangouts'];
 
-let enterTl: gsap.core.Timeline | null = null;
+let ctx: gsap.Context | null = null;
 
 /* Feed the site-wide smooth scroll's velocity into the name ticker, so
    scrolling speeds the name up. */
 let stopTickerSync: (() => void) | null = null;
 let offScroll: (() => void) | null = null;
-let observer: IntersectionObserver | null = null;
 
 onMounted(async () => {
   await nextTick();
@@ -62,42 +56,31 @@ onMounted(async () => {
     offScroll = lenis.on('scroll', ({ velocity }) => tickerRef.value?.setVelocity(velocity));
   });
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const heroItems = root.querySelectorAll<HTMLElement>('[data-hero]');
-  const sections = root.querySelectorAll<HTMLElement>('[data-reveal]');
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  if (reduceMotion) {
-    sections.forEach((el) => el.classList.add('is-in'));
-    return;
-  }
+  ctx = gsap.context(() => {
+    // Hero: text lines rise; the portrait unveils and the name ticker follows.
+    revealText('.p-hero__eyebrow span, .p-hero__lead', { scroll: false, delay: 0.1 });
+    gsap.from('.p-portrait', {
+      clipPath: 'inset(100% 0 0 0)',
+      duration: 1.4,
+      ease: 'expo.inOut',
+      delay: 0.1,
+    });
+    gsap.from('.p-name', { yPercent: 35, opacity: 0, duration: 1.3, ease: 'expo.out', delay: 0.5 });
 
-  enterTl = gsap.timeline({ delay: 0.15 });
-  enterTl.from(heroItems, {
-    yPercent: 40,
-    opacity: 0,
-    duration: 1.2,
-    ease: 'expo.out',
-    stagger: 0.08,
-  });
-
-  // Locomotive moves content with transforms, which IntersectionObserver
-  // still sees — so plain IO drives the section reveals.
-  observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-in');
-        observer?.unobserve(entry.target);
-      });
-    },
-    { rootMargin: '0px 0px -10% 0px' },
-  );
-  sections.forEach((el) => observer?.observe(el));
+    // Every other block of text reveals line by line as it scrolls in.
+    revealText(
+      '.p-label, .p-big, .p-columns p, .p-quote p, .p-quote footer, ' +
+        '.p-expertise__index, .p-expertise__name, .p-expertise__desc, ' +
+        '.p-interests > span, .p-muted, .p-closing__statement',
+    );
+    revealBlock('.p-closing__links a > .roll');
+  }, root);
 });
 
 onUnmounted(() => {
-  enterTl?.kill();
-  observer?.disconnect();
+  ctx?.revert();
   stopTickerSync?.();
   offScroll?.();
 });
@@ -118,16 +101,16 @@ onUnmounted(() => {
     <!-- Hero -->
     <section class="p-hero">
       <div class="p-container">
-        <div class="p-hero__eyebrow" data-hero>
+        <div class="p-hero__eyebrow">
           <span>Profile</span>
           <span>({{ year }})</span>
         </div>
       </div>
-      <h1 class="p-name" data-hero>
+      <h1 class="p-name">
         <NameTicker ref="ticker" text="Oluwatobiloba Samuel Adesokan" />
       </h1>
       <div class="p-container p-intro">
-        <figure class="p-portrait" data-hero>
+        <figure class="p-portrait">
           <img
             src="/images/linkedin-gray.png"
             alt="Tobi Adesokan"
@@ -136,7 +119,7 @@ onUnmounted(() => {
             loading="eager"
           />
         </figure>
-        <p class="p-hero__lead" data-hero>
+        <p class="p-hero__lead">
           A Lagos based software engineer shaped by
           <span class="serif">mathematics</span> — once deep in theorems and proofs, now deep in
           systems, products, and the craft of shipping software.
@@ -144,15 +127,8 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <dl class="p-facts p-container" data-reveal>
-      <div v-for="fact in facts" :key="fact.label">
-        <dt>{{ fact.label }}</dt>
-        <dd>{{ fact.value }}</dd>
-      </div>
-    </dl>
-
     <!-- About -->
-    <section class="p-section p-container" data-reveal>
+    <section class="p-section p-container">
       <h2 class="p-label"><span>01</span> About</h2>
       <div class="p-section__body">
         <p class="p-big">
@@ -172,7 +148,7 @@ onUnmounted(() => {
     </section>
 
     <!-- Quote -->
-    <section class="p-quote p-container" data-reveal>
+    <section class="p-quote p-container">
       <blockquote>
         <p>
           “Problem solving is less about having every answer upfront, and more about staying with
@@ -185,7 +161,7 @@ onUnmounted(() => {
     </section>
 
     <!-- Work -->
-    <section id="work" class="p-section p-container" data-reveal>
+    <section id="work" class="p-section p-container">
       <h2 class="p-label"><span>02</span> Work</h2>
       <div class="p-section__body">
         <p class="p-big">
@@ -195,7 +171,7 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <ol class="p-expertise p-container" data-reveal>
+    <ol class="p-expertise p-container">
       <li v-for="item in expertise" :key="item.name" class="p-expertise__row">
         <span class="p-expertise__index">{{ item.index }}</span>
         <h3 class="p-expertise__name">{{ item.name }}</h3>
@@ -204,7 +180,7 @@ onUnmounted(() => {
     </ol>
 
     <!-- Outside work -->
-    <section class="p-section p-container" data-reveal>
+    <section class="p-section p-container">
       <h2 class="p-label"><span>03</span> Outside work</h2>
       <div class="p-section__body">
         <p class="p-interests">
@@ -218,7 +194,7 @@ onUnmounted(() => {
     </section>
 
     <!-- Closing -->
-    <section class="p-closing p-container" data-reveal>
+    <section class="p-closing p-container">
       <p class="p-closing__statement">
         Building the harder way, <span class="serif">learning</span> by doing.
       </p>
@@ -228,10 +204,7 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <footer class="p-footer p-container">
-      <span>&copy; {{ year }} Tobi Adesokan</span>
-      <span>Lagos, NG</span>
-    </footer>
+    <SiteFooter />
   </div>
 </template>
 
@@ -251,12 +224,6 @@ onUnmounted(() => {
   }
 }
 
-/* Clear the sticky MobileMenu pill. */
-@media (max-width: 1023px) {
-  .p {
-    padding-bottom: 5rem;
-  }
-}
 
 .p a {
   color: inherit;
@@ -281,9 +248,11 @@ onUnmounted(() => {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   padding-block: 20px;
-  font-size: 0.9375rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-transform: uppercase;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .p-header__nav {
@@ -305,7 +274,14 @@ onUnmounted(() => {
 
 /* —— Hero —— */
 .p-hero {
-  padding-top: clamp(4rem, 12vw, 9rem);
+  display: flex;
+  flex-direction: column;
+  padding-top: clamp(1.5rem, 4vw, 3rem);
+}
+
+/* Auto side margins would shrink these to content width in a flex column. */
+.p-hero > * {
+  width: 100%;
 }
 
 .p-hero__eyebrow {
@@ -314,14 +290,19 @@ onUnmounted(() => {
   padding-bottom: 1rem;
   margin-bottom: clamp(1.5rem, 4vw, 3rem);
   border-bottom: 1px solid var(--rule);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--color-muted);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
+/* Shown under the portrait + intro, but kept first in the DOM so it's still
+   the page's leading heading for screen readers and search. */
 .p-name {
-  margin: 0;
+  order: 1;
+  margin: clamp(3rem, 7vw, 6rem) 0 0;
   font-weight: inherit;
 }
 
@@ -329,7 +310,6 @@ onUnmounted(() => {
 .p-intro {
   display: grid;
   gap: 2rem;
-  margin-top: clamp(2.5rem, 6vw, 5rem);
 }
 
 @media (min-width: 1024px) {
@@ -343,7 +323,6 @@ onUnmounted(() => {
 .p-portrait {
   width: min(70%, 22rem);
   margin: 0;
-  aspect-ratio: 4 / 5;
   overflow: hidden;
 }
 
@@ -356,9 +335,7 @@ onUnmounted(() => {
 .p-portrait img {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 20%;
+  height: auto;
   filter: grayscale(1);
 }
 
@@ -375,40 +352,6 @@ onUnmounted(() => {
 .p-quote .serif,
 .p-closing .serif {
   color: var(--color-primary-deep);
-}
-
-/* —— Facts —— */
-.p-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.75rem var(--gutter);
-  margin-top: clamp(4rem, 9vw, 7rem);
-  margin-bottom: 0;
-}
-
-.p-facts > div {
-  padding-top: 1rem;
-  border-top: 1px solid var(--rule);
-}
-
-@media (min-width: 1024px) {
-  .p-facts {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.p-facts dt {
-  margin-bottom: 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-
-.p-facts dd {
-  margin: 0;
-  font-size: clamp(1rem, 1.6vw, 1.25rem);
-  line-height: 1.3;
 }
 
 /* —— Labelled sections: label left, body right on desktop —— */
@@ -430,9 +373,11 @@ onUnmounted(() => {
   gap: 0.75rem;
   align-self: start;
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   text-transform: uppercase;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .p-label span {
@@ -496,10 +441,12 @@ onUnmounted(() => {
 
 .p-quote footer {
   margin-top: 2rem;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--color-muted);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 /* —— Expertise index —— */
@@ -596,46 +543,18 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 1rem 2.5rem;
   margin-top: clamp(2rem, 4vw, 3.5rem);
-  font-size: 0.9375rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-transform: uppercase;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .p-closing__links a {
+  display: inline-block;
+  overflow: clip;
   padding-bottom: 0.25rem;
   border-bottom: 1px solid var(--rule);
 }
 
-/* —— Footer —— */
-.p-footer {
-  display: flex;
-  justify-content: space-between;
-  padding-block: clamp(4rem, 8vw, 6rem) 2rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-
-/* —— Scroll reveal —— */
-[data-reveal] {
-  opacity: 0;
-  transform: translateY(2rem);
-  transition:
-    opacity 0.9s ease,
-    transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-[data-reveal].is-in {
-  opacity: 1;
-  transform: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-reveal] {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-}
 </style>
