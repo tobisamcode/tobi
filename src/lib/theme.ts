@@ -12,7 +12,8 @@ export function readThemePreference(): ThemePreference {
   } catch {
     /* storage may be blocked */
   }
-  return 'system';
+  // First visit (no stored choice): dark mode.
+  return 'dark';
 }
 
 export function resolveTheme(preference: ThemePreference): ResolvedTheme {
