@@ -63,7 +63,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .local-clock {
+  font-family: var(--font-mono);
   font-size: 11px;
+  text-transform: uppercase;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--color-muted);
