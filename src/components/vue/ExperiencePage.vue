@@ -1,22 +1,18 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
+import { nextTick, onMounted, onUnmounted, useTemplateRef } from 'vue';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createSplit } from '@/lib/create-split';
-import {
-  careerStart,
-  formatDuration,
-  formatMonth,
-  initials,
-  roles,
-} from '@/lib/experience';
+import { careerStart, formatDuration, formatMonth, initials, roles } from '@/lib/experience';
+import ExperienceSheet, { type SheetRole } from '@/components/vue/ExperienceSheet.vue';
 import RollText from '@/components/vue/RollText.vue';
+import { revealBlock, revealText, type RevealOptions } from '@/lib/textReveal';
+import { vMagnetic } from '@/lib/magnetic';
+import SiteFooter from '@/components/vue/SiteFooter.vue';
 import ThemeToggle from '@/components/vue/ThemeToggle.vue';
 
 gsap.registerPlugin(ScrollTrigger);
 
 const rootRef = useTemplateRef<HTMLElement>('root');
-const titleRef = useTemplateRef<HTMLElement>('title');
 const timelineRef = useTemplateRef<HTMLElement>('timeline');
 const viewportRef = useTemplateRef<HTMLElement>('viewport');
 const trackRef = useTemplateRef<HTMLElement>('track');
@@ -29,48 +25,23 @@ const years = now.getFullYear() - startYear;
 const current = roles.find((r) => !r.end);
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/* Highlights show in full up to ~this many characters; the rest (plus
-   projects / company notes) sit behind a "Show more" toggle so long roles
-   don't flood the card. Always keeps at least one point visible. */
-const LEAD_BUDGET = 280;
+const items = roles.map((role) => ({
+  ...role,
+  // Anything worth a "Read more" — roles with no write-up just show their card.
+  hasDetails: role.highlights.length > 0 || Boolean(role.about) || Boolean(role.projects?.length),
+  year: role.start.slice(0, 4),
+  range: `${formatMonth(role.start)} — ${role.end ? formatMonth(role.end) : 'Present'}`,
+  duration: formatDuration(role.start, role.end, now),
+}));
 
-function splitHighlights(highlights: string[]) {
-  let used = 0;
-  let count = 0;
-  for (const point of highlights) {
-    if (count > 0 && used + point.length > LEAD_BUDGET) break;
-    used += point.length;
-    count++;
-  }
-  return { lead: highlights.slice(0, count), rest: highlights.slice(count) };
-}
+type SheetExpose = { show: (role: SheetRole, from?: HTMLElement | null) => void };
+const sheetRef = useTemplateRef<SheetExpose>('sheet');
 
-const items = roles.map((role) => {
-  const { lead, rest } = splitHighlights(role.highlights);
-  return {
-    ...role,
-    lead,
-    rest,
-    hasMore: rest.length > 0 || Boolean(role.about) || Boolean(role.projects?.length),
-    year: role.start.slice(0, 4),
-    range: `${formatMonth(role.start)} — ${role.end ? formatMonth(role.end) : 'Present'}`,
-    duration: formatDuration(role.start, role.end, now),
-  };
-});
-
-const expanded = ref<boolean[]>(items.map(() => false));
-
-function toggle(index: number) {
-  expanded.value[index] = !expanded.value[index];
-  // The vertical (mobile) layout changes height — re-measure triggers once
-  // the expand transition settles. The desktop rail only grows the card.
-  if (window.matchMedia('(max-width: 1023px)').matches) {
-    window.setTimeout(() => ScrollTrigger.refresh(), 650);
-  }
+function readMore(index: number, event: MouseEvent) {
+  sheetRef.value?.show(items[index]!, event.currentTarget as HTMLElement);
 }
 
 let mm: gsap.MatchMedia | null = null;
-let split: ReturnType<typeof createSplit> | null = null;
 
 function setCounter(active: number) {
   if (counterRef.value) counterRef.value.textContent = pad(Math.max(active, 1));
@@ -99,35 +70,11 @@ onMounted(async () => {
   });
 
   mm.add('(prefers-reduced-motion: no-preference)', () => {
-    // —— Hero: masked line rise, then the rest ——
-    if (titleRef.value) {
-      split = createSplit(titleRef.value, 'lines', 'x-line');
-      gsap.from(split.lines, {
-        yPercent: 105,
-        duration: 1.3,
-        ease: 'expo.out',
-        stagger: 0.09,
-        delay: 0.15,
-      });
-    }
-    gsap.from(root.querySelectorAll('[data-hero]'), {
-      y: 24,
-      opacity: 0,
-      duration: 1.1,
-      ease: 'expo.out',
-      stagger: 0.08,
-      delay: 0.45,
-    });
-    // —— Generic section reveals ——
-    gsap.utils.toArray<HTMLElement>('[data-reveal]', root).forEach((el) => {
-      gsap.from(el, {
-        y: 40,
-        opacity: 0,
-        duration: 1.1,
-        ease: 'expo.out',
-        scrollTrigger: { trigger: el, start: 'top 85%', once: true },
-      });
-    });
+    // —— Hero + sections: every text block reveals line by line ——
+    revealText('.x-title', { scroll: false, delay: 0.15 }, root);
+    revealText('.x-eyebrow span, .x-lead', { scroll: false, delay: 0.35 }, root);
+    revealText('.x-timeline__head .x-label, .x-now .x-label, .x-now__statement', {}, root);
+    revealBlock('.x-now__links a > .roll', {}, root);
   });
 
   // —— Desktop: pinned horizontal timeline ——
@@ -179,31 +126,40 @@ onMounted(async () => {
       },
     );
 
+    // Each role's text reveals line by line as its card slides into view.
+    // Cards already on screen when the section arrives use a normal vertical
+    // trigger — a sideways one would only fire once the pin begins.
     entries.forEach((el) => {
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: el,
-          containerAnimation: scrollTween,
-          start: 'left 92%',
-          toggleActions: 'play none none reverse',
-        },
+      const onScreen = el.offsetLeft < viewport.clientWidth * 0.92;
+      const cardIn: RevealOptions = onScreen ? {} : { containerAnimation: scrollTween };
+      const trigger = onScreen
+        ? { trigger: el, start: 'clamp(top 88%)', once: true }
+        : { trigger: el, containerAnimation: scrollTween, start: 'left 92%', once: true };
+
+      revealText('.x-item__year, .x-item__range', cardIn, el);
+      revealText(
+        '.x-card__meta span, .x-card__title, .x-card__company, .x-card__where',
+        { ...cardIn, delay: 0.15 },
+        el,
+      );
+      gsap.from(el.querySelector('.x-item__stem'), {
+        scaleY: 0,
+        duration: 0.6,
+        ease: 'power2.out',
+        scrollTrigger: trigger,
       });
-      tl.from(el.querySelector('.x-item__date'), {
-        yPercent: 30,
-        opacity: 0,
-        duration: 0.9,
-        ease: 'expo.out',
-      })
-        .from(
-          el.querySelector('.x-item__stem'),
-          { scaleY: 0, duration: 0.6, ease: 'power2.out' },
-          '-=0.6',
-        )
-        .from(
-          el.querySelector('.x-card'),
-          { y: 30, opacity: 0, duration: 0.9, ease: 'expo.out' },
-          '-=0.4',
-        );
+      gsap.from(
+        el.querySelectorAll('.x-card__logo, .x-card__more, .x-card__stack, .x-card__links'),
+        {
+          y: 20,
+          opacity: 0,
+          duration: 0.9,
+          ease: 'expo.out',
+          stagger: 0.06,
+          delay: 0.3,
+          scrollTrigger: trigger,
+        },
+      );
     });
 
     measure();
@@ -228,14 +184,22 @@ onMounted(async () => {
         onEnter: () => markActive(i + 1),
         onLeaveBack: () => markActive(i),
       });
-      gsap.from(el.querySelectorAll('.x-item__date, .x-card'), {
-        y: 30,
-        opacity: 0,
-        duration: 1,
-        ease: 'expo.out',
-        stagger: 0.1,
-        scrollTrigger: { trigger: el, start: 'top 85%', once: true },
-      });
+      revealText(
+        '.x-item__year, .x-item__range, .x-card__meta span, .x-card__title, .x-card__company, .x-card__where',
+        {},
+        el,
+      );
+      gsap.from(
+        el.querySelectorAll('.x-card__logo, .x-card__more, .x-card__stack, .x-card__links'),
+        {
+          y: 20,
+          opacity: 0,
+          duration: 0.9,
+          ease: 'expo.out',
+          stagger: 0.06,
+          scrollTrigger: { trigger: el, start: 'clamp(top 88%)', once: true },
+        },
+      );
     });
   });
 
@@ -245,7 +209,6 @@ onMounted(async () => {
 
 onUnmounted(() => {
   mm?.revert();
-  split?.revert();
 });
 </script>
 
@@ -263,14 +226,14 @@ onUnmounted(() => {
 
     <!-- Hero -->
     <section class="x-hero x-container">
-      <div class="x-eyebrow" data-hero>
+      <div class="x-eyebrow">
         <span>Experience</span>
         <span>({{ startYear }}—{{ now.getFullYear() }})</span>
       </div>
-      <h1 ref="title" class="x-title">
+      <h1 class="x-title">
         {{ years }} years building fintech, payments &amp; AI products — end to end.
       </h1>
-      <p class="x-lead" data-hero>
+      <p class="x-lead">
         From a React internship in Lagos to leading business-banking frontends and AI tooling for
         teams across the UK, Canada, the UAE, and Nigeria.
       </p>
@@ -331,50 +294,22 @@ onUnmounted(() => {
                   </div>
                 </div>
                 <p class="x-card__where">
-                  <span v-if="item.companyNote">{{ item.companyNote }} · </span>{{ item.location }}
-                  · {{ item.mode }}
+                  <span v-if="item.companyNote">{{ item.companyNote }} · </span
+                  >{{ item.location }} · {{ item.mode }}
                 </p>
-                <ul v-if="item.lead.length" class="x-card__points">
-                  <li v-for="point in item.lead" :key="point">{{ point }}</li>
-                </ul>
-
-                <template v-if="item.hasMore">
-                  <div
-                    :id="`role-more-${i}`"
-                    class="x-card__more"
-                    :class="{ 'is-open': expanded[i] }"
-                    :inert="!expanded[i]"
+                <button
+                  v-if="item.hasDetails"
+                  v-magnetic
+                  type="button"
+                  class="x-card__more"
+                  aria-haspopup="dialog"
+                  @click="readMore(i, $event)"
+                >
+                  <RollText>Read more</RollText>
+                  <span class="x-card__more-icon mbtn__ico" aria-hidden="true"
+                    ><span>↑</span><span>↑</span></span
                   >
-                    <div class="x-card__more-inner">
-                      <ul v-if="item.rest.length" class="x-card__points">
-                        <li v-for="point in item.rest" :key="point">{{ point }}</li>
-                      </ul>
-                      <p v-if="item.projects?.length" class="x-card__extra">
-                        <span>Projects</span>{{ item.projects.join(' · ') }}
-                      </p>
-                      <p v-if="item.about" class="x-card__extra">
-                        <span>About</span>{{ item.about }}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    class="x-card__toggle"
-                    :class="{ 'is-open': expanded[i] }"
-                    :aria-expanded="expanded[i]"
-                    :aria-controls="`role-more-${i}`"
-                    @click="toggle(i)"
-                  >
-                    <span class="x-card__toggle-icon" aria-hidden="true" />
-                    {{
-                      expanded[i]
-                        ? 'Show less'
-                        : item.rest.length
-                          ? `Show ${item.rest.length} more`
-                          : 'Show details'
-                    }}
-                  </button>
-                </template>
+                </button>
                 <ul class="x-card__stack" aria-label="Stack">
                   <li v-for="tech in item.stack" :key="tech">{{ tech }}</li>
                 </ul>
@@ -395,7 +330,7 @@ onUnmounted(() => {
     </section>
 
     <!-- Now -->
-    <section v-if="current" class="x-now x-container" data-reveal>
+    <section v-if="current" class="x-now x-container">
       <h2 class="x-label"><span>02</span> Now</h2>
       <p class="x-now__statement">
         {{ current.title }} at <span class="serif">{{ current.company }}</span> — building
@@ -407,10 +342,9 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <footer class="x-footer x-container">
-      <span>&copy; {{ now.getFullYear() }} Tobi Adesokan</span>
-      <span>Lagos, NG</span>
-    </footer>
+    <ExperienceSheet ref="sheet" />
+
+    <SiteFooter />
   </div>
 </template>
 
@@ -428,13 +362,6 @@ onUnmounted(() => {
 @media (min-width: 1024px) {
   .x {
     --gutter: 48px;
-  }
-}
-
-/* Clear the sticky MobileMenu pill. */
-@media (max-width: 1023px) {
-  .x {
-    padding-bottom: 5rem;
   }
 }
 
@@ -460,9 +387,11 @@ onUnmounted(() => {
   display: flex;
   gap: 0.75rem;
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   text-transform: uppercase;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .x-label span {
@@ -475,9 +404,11 @@ onUnmounted(() => {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   padding-block: 20px;
-  font-size: 0.9375rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-transform: uppercase;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .x-header__nav {
@@ -498,7 +429,7 @@ onUnmounted(() => {
 
 /* —— Hero —— */
 .x-hero {
-  padding-top: clamp(4rem, 11vw, 8rem);
+  padding-top: clamp(1.5rem, 4vw, 3rem);
 }
 
 .x-eyebrow {
@@ -507,16 +438,18 @@ onUnmounted(() => {
   padding-bottom: 1rem;
   margin-bottom: clamp(1.5rem, 4vw, 3rem);
   border-bottom: 1px solid var(--rule);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--color-muted);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .x-title {
   max-width: 15ch;
   margin: 0;
-  font-family: var(--font-switzer);
+  font-family: var(--font-display);
   font-size: clamp(2.75rem, 7.4vw, 7.5rem);
   font-weight: 500;
   letter-spacing: -0.045em;
@@ -546,7 +479,7 @@ onUnmounted(() => {
 
 .x-timeline__count {
   margin: 0;
-  font-family: var(--font-switzer);
+  font-family: var(--font-mono);
   font-size: 0.875rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -584,7 +517,7 @@ onUnmounted(() => {
 
 .x-item__year {
   display: block;
-  font-family: var(--font-switzer);
+  font-family: var(--font-display);
   font-size: clamp(3rem, 5.2vw, 5.5rem);
   font-weight: 500;
   letter-spacing: -0.045em;
@@ -596,10 +529,12 @@ onUnmounted(() => {
 .x-item__range {
   display: block;
   margin-top: 0.75rem;
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--color-muted);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .x-item.is-active .x-item__year {
@@ -667,10 +602,12 @@ onUnmounted(() => {
   margin: 0 0 0.875rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--rule);
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--color-muted);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .x-card__head {
@@ -690,7 +627,7 @@ onUnmounted(() => {
   overflow: hidden;
   border: 1px solid var(--rule);
   border-radius: 0.625rem;
-  font-family: var(--font-switzer);
+  font-family: var(--font-mono);
   font-size: 0.875rem;
   font-weight: 500;
   letter-spacing: -0.02em;
@@ -733,11 +670,12 @@ onUnmounted(() => {
   border-radius: 999px;
   background: var(--color-primary);
   color: #121821;
-  font-family: var(--font-sans);
+  font-family: var(--font-mono);
   font-style: normal;
-  font-size: 0.6875rem;
+  font-size: 0.625rem;
   font-weight: 500;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .x-card__where {
@@ -746,130 +684,47 @@ onUnmounted(() => {
   color: var(--color-muted);
 }
 
-.x-card__points {
-  display: grid;
-  gap: 0.5rem;
-  margin: 1.125rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.x-card__points li {
-  position: relative;
-  padding-left: 1rem;
-  font-size: 0.9375rem;
-  line-height: 1.45;
-  color: color-mix(in srgb, var(--color-foreground) 78%, transparent);
-}
-
-.x-card__points li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.65em;
-  width: 0.375rem;
-  height: 1px;
-  background: currentColor;
-}
-
-.x-card__points:first-child {
-  margin-top: 0.5rem;
-}
-
-/* Collapsible rest: animates 0fr → 1fr so it opens to its natural height. */
+/* "Read more" — opens the role's bottom sheet. */
 .x-card__more {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.x-card__more.is-open {
-  grid-template-rows: 1fr;
-}
-
-.x-card__more-inner {
-  min-height: 0;
-  overflow: hidden;
-  opacity: 0;
-  transition: opacity 0.4s ease;
-}
-
-.x-card__more.is-open .x-card__more-inner {
-  opacity: 1;
-  transition-delay: 0.1s;
-}
-
-.x-card__extra {
-  margin: 1rem 0 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--color-muted);
-}
-
-.x-card__extra span {
-  display: block;
-  margin-bottom: 0.25rem;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  text-transform: uppercase;
-  color: var(--color-foreground);
-}
-
-.x-card__toggle {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-top: 1rem;
-  padding: 0.375rem 0.875rem 0.375rem 0.625rem;
+  gap: 0.625rem;
+  margin-top: 1.25rem;
+  padding: 0.5rem 0.625rem 0.5rem 1rem;
   border: 1px solid var(--rule);
   border-radius: 999px;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 500;
   text-transform: uppercase;
-  cursor: pointer;
   transition:
     background-color 0.3s ease,
-    color 0.3s ease;
+    color 0.3s ease,
+    border-color 0.3s ease;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
-.x-card__toggle:hover {
-  background: var(--color-foreground);
-  color: var(--color-background);
-}
-
-.x-card__toggle:focus-visible {
+.x-card__more:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
-/* Plus → minus */
-.x-card__toggle-icon {
-  position: relative;
-  width: 0.625rem;
-  height: 0.625rem;
-}
-
-.x-card__toggle-icon::before,
-.x-card__toggle-icon::after {
-  content: '';
-  position: absolute;
-  top: calc(50% - 0.5px);
-  left: 0;
-  width: 100%;
-  height: 1px;
-  background: currentColor;
+.x-card__more-icon {
+  /* Straight-up arrow swap (see .mbtn__ico in global.css). */
+  --ax: 0;
+  --ay: -1;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #121821;
+  font-size: 0.8125rem;
   transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.x-card__toggle-icon::after {
-  transform: rotate(90deg);
-}
-
-.x-card__toggle.is-open .x-card__toggle-icon::after {
-  transform: rotate(0deg);
 }
 
 .x-card__stack {
@@ -979,18 +834,8 @@ onUnmounted(() => {
     margin-left: calc(var(--node) / 2 - 0.5px);
   }
 
-  /* Fills the rest of the pinned column; scrolls if an expanded role is
-     taller than the screen. */
   .x-card {
-    flex: 1;
-    min-height: 0;
-    padding: 0.25rem 0.75rem 2rem 0;
-    margin-right: -0.75rem;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--rule) transparent;
-    /* Soft edge so an expanded, scrollable card reads as "more below". */
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+    padding-top: 0.25rem;
   }
 }
 
@@ -1053,7 +898,7 @@ onUnmounted(() => {
 .x-now__statement {
   max-width: 20ch;
   margin: 1.5rem 0 0;
-  font-family: var(--font-switzer);
+  font-family: var(--font-display);
   font-size: clamp(2.25rem, 6vw, 6rem);
   font-weight: 500;
   letter-spacing: -0.045em;
@@ -1065,24 +910,15 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 1rem 2.5rem;
   margin-top: clamp(2rem, 4vw, 3rem);
-  font-size: 0.9375rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-transform: uppercase;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .x-now__links a {
   padding-bottom: 0.25rem;
   border-bottom: 1px solid var(--rule);
-}
-
-/* —— Footer —— */
-.x-footer {
-  display: flex;
-  justify-content: space-between;
-  padding-block: clamp(4rem, 8vw, 6rem) 2rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  text-transform: uppercase;
-  color: var(--color-muted);
 }
 </style>
