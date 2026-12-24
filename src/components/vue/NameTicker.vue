@@ -101,7 +101,7 @@ defineExpose({ setVelocity });
 .ticker__item {
   flex-shrink: 0;
   padding-right: 0.45em;
-  font-family: var(--font-switzer);
+  font-family: var(--font-display);
   font-size: clamp(4.5rem, 16vw, 15rem);
   font-weight: 500;
   letter-spacing: -0.045em;
