@@ -236,6 +236,8 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(6px);
   opacity: 0;
   pointer-events: none;
+  /* Tapping/clicking the backdrop closes the sheet. */
+  cursor: pointer;
   transition: opacity 0.45s ease;
 }
 
@@ -278,6 +280,10 @@ onBeforeUnmount(() => {
   touch-action: none;
 }
 
+.is-dragging .m-menu__grab {
+  cursor: grabbing;
+}
+
 .m-menu__handle {
   display: block;
   width: 2.5rem;
@@ -291,10 +297,12 @@ onBeforeUnmount(() => {
 .m-menu__head {
   display: flex;
   justify-content: space-between;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   text-transform: uppercase;
   opacity: 0.6;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .m-menu__list {
@@ -383,10 +391,12 @@ onBeforeUnmount(() => {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-transform: uppercase;
   cursor: pointer;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .m-menu__toggle:focus-visible {
