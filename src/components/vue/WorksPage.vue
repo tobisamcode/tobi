@@ -4,6 +4,9 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { reel, shotSrc, shotSrcset, works } from '@/lib/works';
 import RollText from '@/components/vue/RollText.vue';
+import { revealBlock, revealText } from '@/lib/textReveal';
+import { vMagnetic } from '@/lib/magnetic';
+import SiteFooter from '@/components/vue/SiteFooter.vue';
 import ThemeToggle from '@/components/vue/ThemeToggle.vue';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -92,26 +95,31 @@ onMounted(async () => {
   mm = gsap.matchMedia();
 
   mm.add('(prefers-reduced-motion: no-preference)', () => {
-    // Hero copy rises in.
-    gsap.from(root.querySelectorAll('[data-hero]'), {
-      y: 30,
+    // —— Every block of text reveals line by line ——
+    revealText('.w-eyebrow span, .w-title__static', { scroll: false, delay: 0.1 }, root);
+    revealText('.w-lead', { scroll: false, delay: 0.35 }, root);
+    gsap.from('.w-words', {
+      yPercent: 30,
       opacity: 0,
       duration: 1.2,
       ease: 'expo.out',
-      stagger: 0.08,
-      delay: 0.1,
+      delay: 0.4,
     });
 
-    // Project rows + closing reveal.
-    gsap.utils.toArray<HTMLElement>('[data-reveal]', root).forEach((el) => {
-      gsap.from(el, {
-        y: 40,
-        opacity: 0,
-        duration: 1.1,
-        ease: 'expo.out',
-        scrollTrigger: { trigger: el, start: 'top 88%', once: true },
+    revealText('.w-projects__head span, .w-projects__head h2', {}, root);
+    revealText('.w-row__index, .w-row__summary, .w-row__cat, .w-row__ctx', { stagger: 0.06 }, root);
+    revealBlock('.w-row__title > .roll', {}, root);
+    gsap.utils.toArray<HTMLElement>('.w-row__thumb', root).forEach((img) => {
+      gsap.from(img, {
+        clipPath: 'inset(100% 0 0 0)',
+        duration: 1.2,
+        ease: 'expo.inOut',
+        scrollTrigger: { trigger: img, start: 'clamp(top 88%)', once: true },
       });
     });
+
+    revealText('.w-closing__statement', {}, root);
+    revealBlock('.w-closing__links a > .roll', {}, root);
   });
 
   // Desktop: scrub the reel from the hero thumbnail to the full-bleed slot.
@@ -219,16 +227,16 @@ onUnmounted(() => {
     <div ref="reelWrap" class="w-reel-wrap">
       <!-- Hero -->
       <section ref="hero" class="w-hero w-container">
-        <div class="w-eyebrow" data-hero>
+        <div class="w-eyebrow">
           <span>Works</span>
           <span>(2020—{{ String(year).slice(2) }})</span>
         </div>
 
-        <h1 class="w-title" data-hero>
+        <h1 class="w-title">
           <span class="sr-only">
             Products shipped for fintech, banking, AI, marketplaces, and personal brands
           </span>
-          <span aria-hidden="true">Products shipped for</span>
+          <span class="w-title__static" aria-hidden="true">Products shipped for</span>
           <span class="w-words" aria-hidden="true">
             <Transition name="w-word">
               <span :key="wordIndex" class="w-words__item">{{ words[wordIndex] }}</span>
@@ -237,7 +245,7 @@ onUnmounted(() => {
         </h1>
 
         <div class="w-hero__row">
-          <p class="w-lead" data-hero>
+          <p class="w-lead">
             {{ works.length }} products — from regulated banking to AI tooling — designed and
             engineered end to end, shipped and live.
           </p>
@@ -249,7 +257,13 @@ onUnmounted(() => {
       <!-- Full-bleed slot. The reel lives here and is scaled down + moved up
            to the thumbnail on load (desktop), then scrubbed back to fill it. -->
       <div ref="slot" class="w-reel-slot">
-        <div ref="reel" class="w-reel" role="group" aria-roledescription="carousel" aria-label="Showreel of selected work">
+        <div
+          ref="reel"
+          class="w-reel"
+          role="group"
+          aria-roledescription="carousel"
+          aria-label="Showreel of selected work"
+        >
           <img
             v-for="(shot, i) in reel"
             :key="shot.file"
@@ -269,8 +283,10 @@ onUnmounted(() => {
               <span class="w-reel__count">{{ pad(current + 1) }} / {{ pad(reel.length) }}</span>
             </p>
             <button
+              v-magnetic
               type="button"
               class="w-reel__toggle"
+              style="--fill: #fff; --to: #121821"
               :aria-label="playing ? 'Pause showreel' : 'Play showreel'"
               :aria-pressed="!playing"
               @click="togglePlay"
@@ -287,14 +303,14 @@ onUnmounted(() => {
 
     <!-- Project index -->
     <section class="w-projects w-container" aria-labelledby="projects-title">
-      <div class="w-projects__head" data-reveal>
+      <div class="w-projects__head">
         <span>(Index)</span>
         <h2 id="projects-title">Selected projects</h2>
         <span>({{ pad(works.length) }})</span>
       </div>
 
       <ol ref="list" class="w-list" @mouseleave="hovered = -1">
-        <li v-for="(work, i) in works" :key="work.slug" data-reveal>
+        <li v-for="(work, i) in works" :key="work.slug">
           <a
             :href="work.url"
             class="w-row"
@@ -314,20 +330,24 @@ onUnmounted(() => {
               decoding="async"
             />
             <span class="w-row__index">{{ pad(i + 1, 3) }}</span>
-            <span class="w-row__title"><RollText>{{ work.title }}</RollText></span>
+            <span class="w-row__title"
+              ><RollText>{{ work.title }}</RollText></span
+            >
             <span class="w-row__summary">{{ work.summary }}</span>
             <span class="w-row__cat">{{ work.category }}</span>
             <span class="w-row__ctx">
               {{ work.context }}
               <span aria-hidden="true">↗</span>
-              <span class="sr-only">(opens {{ work.url.replace('https://', '') }} in a new tab)</span>
+              <span class="sr-only"
+                >(opens {{ work.url.replace('https://', '') }} in a new tab)</span
+              >
             </span>
           </a>
         </li>
       </ol>
     </section>
 
-    <section class="w-closing w-container" data-reveal>
+    <section class="w-closing w-container">
       <p class="w-closing__statement">
         Built across <span class="serif">fintech</span>, banking, and AI — see where.
       </p>
@@ -337,10 +357,7 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <footer class="w-footer w-container">
-      <span>&copy; {{ year }} Tobi Adesokan</span>
-      <span>Lagos, NG</span>
-    </footer>
+    <SiteFooter />
 
     <!-- Cursor-trailing preview (fine pointers only). -->
     <div ref="preview" class="w-preview" :class="{ 'is-visible': hovered >= 0 }" aria-hidden="true">
@@ -376,12 +393,6 @@ onUnmounted(() => {
   }
 }
 
-@media (max-width: 1023px) {
-  .w {
-    padding-bottom: 5rem;
-  }
-}
-
 .w a {
   color: inherit;
   text-decoration: none;
@@ -406,9 +417,11 @@ onUnmounted(() => {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   padding-block: 20px;
-  font-size: 0.9375rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-transform: uppercase;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .w-header__nav {
@@ -431,7 +444,7 @@ onUnmounted(() => {
 .w-hero {
   display: flex;
   flex-direction: column;
-  padding-top: clamp(3rem, 9vw, 7rem);
+  padding-top: clamp(1.5rem, 4vw, 3rem);
   padding-bottom: clamp(2rem, 5vw, 4rem);
 }
 
@@ -447,15 +460,21 @@ onUnmounted(() => {
   padding-bottom: 1rem;
   margin-bottom: clamp(1.5rem, 4vw, 3rem);
   border-bottom: 1px solid var(--rule);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--color-muted);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+.w-title__static {
+  display: block;
 }
 
 .w-title {
   margin: 0;
-  font-family: var(--font-switzer);
+  font-family: var(--font-display);
   font-size: clamp(2.75rem, 8vw, 8.5rem);
   font-weight: 500;
   letter-spacing: -0.05em;
@@ -601,9 +620,11 @@ onUnmounted(() => {
   display: flex;
   gap: 1rem;
   margin: 0;
-  font-size: calc(0.875rem / var(--s));
+  font-size: calc(0.75rem / var(--s));
   font-weight: 500;
   text-transform: uppercase;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .w-reel__count {
@@ -652,10 +673,12 @@ onUnmounted(() => {
   grid-template-columns: 1fr auto 1fr;
   align-items: last baseline;
   margin-bottom: clamp(2rem, 5vw, 4rem);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--color-muted);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .w-projects__head > span:last-child {
@@ -664,7 +687,7 @@ onUnmounted(() => {
 
 .w-projects__head h2 {
   margin: 0;
-  font-family: var(--font-switzer);
+  font-family: var(--font-display);
   font-size: clamp(1.75rem, 4.4vw, 4rem);
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -709,11 +732,13 @@ onUnmounted(() => {
 .w-row__index,
 .w-row__cat,
 .w-row__ctx {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .w-row__index {
@@ -721,7 +746,9 @@ onUnmounted(() => {
 }
 
 .w-row__title {
-  font-family: var(--font-switzer);
+  display: block;
+  overflow: clip;
+  font-family: var(--font-display);
   font-size: clamp(1.5rem, 2.6vw, 2.5rem);
   font-weight: 500;
   letter-spacing: -0.035em;
@@ -831,7 +858,7 @@ onUnmounted(() => {
   border-radius: 999px;
   background: var(--color-background);
   color: var(--color-foreground);
-  font-family: var(--font-switzer);
+  font-family: var(--font-display);
   font-size: 1.125rem;
   font-weight: 500;
   letter-spacing: -0.02em;
@@ -848,7 +875,7 @@ onUnmounted(() => {
   margin: 0;
   padding-top: clamp(2rem, 4vw, 3rem);
   border-top: 1px solid var(--rule);
-  font-family: var(--font-switzer);
+  font-family: var(--font-display);
   font-size: clamp(2.25rem, 6vw, 6rem);
   font-weight: 500;
   letter-spacing: -0.045em;
@@ -860,24 +887,17 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 1rem 2.5rem;
   margin-top: clamp(2rem, 4vw, 3rem);
-  font-size: 0.9375rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   text-transform: uppercase;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
 }
 
 .w-closing__links a {
+  display: inline-block;
+  overflow: clip;
   padding-bottom: 0.25rem;
   border-bottom: 1px solid var(--rule);
-}
-
-/* —— Footer —— */
-.w-footer {
-  display: flex;
-  justify-content: space-between;
-  padding-block: clamp(4rem, 8vw, 6rem) 2rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  text-transform: uppercase;
-  color: var(--color-muted);
 }
 </style>
