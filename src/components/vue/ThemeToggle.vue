@@ -12,7 +12,7 @@ import {
    morphs into a moon — the orb swells, a masked circle slides in to cut the
    crescent, and the rays spin away. Switching runs inside a View Transition:
    the new theme spreads out from the button inside a wobbly contour outline.
-   With no stored choice, the site follows the OS until the first click. */
+   With no stored choice the site starts in dark mode. */
 
 const buttonRef = useTemplateRef<HTMLButtonElement>('button');
 const maskId = `theme-mask-${useId()}`;
