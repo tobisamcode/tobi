@@ -14,12 +14,10 @@ gsap.registerPlugin(ScrollTrigger);
 let lenis: Lenis | null = null;
 const raf = (time: number) => lenis?.raf(time * 1000);
 
-/* Let elements that scroll on their own (e.g. an expanded experience card)
-   keep the wheel while they actually have room to scroll. */
+/* Let elements that scroll on their own (e.g. the experience bottom sheet)
+   keep the wheel — they opt in with data-lenis-prevent. */
 function prevent(node: HTMLElement) {
-  if (node.closest('[data-lenis-prevent]')) return true;
-  const scroller = node.closest<HTMLElement>('.x-card');
-  return Boolean(scroller && scroller.scrollHeight > scroller.clientHeight + 1);
+  return Boolean(node.closest('[data-lenis-prevent]'));
 }
 
 // ClientRouter swaps the page and jumps to the top — keep Lenis in step.
