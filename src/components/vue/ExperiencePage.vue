@@ -7,6 +7,7 @@ import ExperienceSheet, { type SheetRole } from '@/components/vue/ExperienceShee
 import RollText from '@/components/vue/RollText.vue';
 import { revealBlock, revealText, type RevealOptions } from '@/lib/textReveal';
 import { vMagnetic } from '@/lib/magnetic';
+import RecommendationReel from '@/components/vue/RecommendationReel.vue';
 import SiteFooter from '@/components/vue/SiteFooter.vue';
 import ThemeToggle from '@/components/vue/ThemeToggle.vue';
 
@@ -204,6 +205,10 @@ onMounted(async () => {
   });
 
   // Webfonts change line breaks and widths — re-measure once they settle.
+  // Lay out every trigger in page order (the recommendation reel below
+  // mounts before this page does), then measure.
+  ScrollTrigger.sort();
+  ScrollTrigger.refresh();
   document.fonts?.ready.then(() => ScrollTrigger.refresh());
 });
 
@@ -343,6 +348,9 @@ onUnmounted(() => {
     </section>
 
     <ExperienceSheet ref="sheet" />
+
+    <!-- LinkedIn recommendations -->
+    <RecommendationReel index="03" />
 
     <SiteFooter />
   </div>
