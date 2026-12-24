@@ -16,7 +16,8 @@
     "check": "astro check",
     "typecheck": "astro check && vue-tsc --noEmit -p tsconfig.vue.json",
     "lint": "eslint . && prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "contributions": "node scripts/fetch-contributions.mjs"
   },
   "dependencies": {
     "@astrojs/vue": "^7.0.2",
